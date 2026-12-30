@@ -54,5 +54,5 @@ how far each source can take the knob, and where it is now.
 ## Licence
 
 The fonts in `plugin/fonts` (B612 Mono, IBM Plex Sans Condensed) are under the SIL Open Font License 1.1.
-This code: GPL-3.0-only (`LICENSE`). It is built with [JUCE](https://juce.com), used under the AGPLv3; so a built plugin is under the AGPLv3 with
+This code: GPL-3.0-only (`LICENSE`). It is built with [JUCE](https://juce.com), used under the AGPLv3; so a built plugin is under the AGPLv3 (`LICENSE-AGPL.txt`) with
 the GPLv3 parts under their own licence (section 13 of both). VST is a trademark of Steinberg Media Technologies GmbH.

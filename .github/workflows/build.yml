@@ -45,7 +45,7 @@ jobs:
       - name: pack
         run: |
           D=LISSAJOUS-0.4.1-beta-${{ matrix.name }}; mkdir $D; cp -R build/LISSAJOUS_artefacts/Release/{VST3,Standalone} $D/; [ -d build/LISSAJOUS_artefacts/Release/AU ] && cp -R build/LISSAJOUS_artefacts/Release/AU $D/
-          cp README.md README_ja.md LICENSE plugin/fonts/*OFL.txt $D/; cp $(find build -path '*juce-src/LICENSE.md' | head -1) $D/JUCE-LICENSE.md
+          cp README.md README_ja.md LICENSE LICENSE-AGPL.txt plugin/fonts/*OFL.txt $D/; cp $(find build -path '*juce-src/LICENSE.md' | head -1) $D/JUCE-LICENSE.md
           echo "Source of this build: https://github.com/shipbuilding/lissajous-vst, commit $GITHUB_SHA, with JUCE 9.0.7 (https://github.com/juce-framework/JUCE/tree/9.0.7)" > $D/SOURCE.txt
           case "$RUNNER_OS" in macOS) ditto -c -k --keepParent $D $D.zip;; Windows) 7z a $D.zip $D > /dev/null;; *) zip -qr $D.zip $D;; esac
       - uses: actions/upload-artifact@v4
