@@ -1,0 +1,17 @@
+name: release
+# makes a draft release from the files of a finished build
+on:
+  workflow_dispatch:
+    inputs:
+      run: { description: 'id of the build run', required: true }
+      tag: { description: 'tag, such as v0.4.1-beta', required: true }
+permissions: { contents: write, actions: read }
+jobs:
+  draft:
+    runs-on: ubuntu-22.04
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', RUN: '${{ inputs.run }}', TAG: '${{ inputs.tag }}' }
+    steps:
+      - run: |
+          SHA=$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq 'select(.conclusion=="success")|.head_sha'); test -n "$SHA"
+          gh run download "$RUN" -D files && mkdir out && mv files/*/*.zip out/ && cd out && sha256sum *.zip > SHA256SUMS.txt
+          gh release create "$TAG" --draft --prerelease --target "$SHA" --title "LISSAJOUS $TAG" --notes "" ./*
