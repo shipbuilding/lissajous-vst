@@ -1,0 +1,52 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, name: macos, args: '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' }
+          - { os: windows-2022, name: windows, args: '-T ClangCL' }
+          - { os: ubuntu-22.04, name: linux, args: '-DLJ_TESTS=ON' }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libglu1-mesa-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release '${{ matrix.args }}'
+        if: runner.os != 'Windows'
+      - run: cmake -S . -B build ${{ matrix.args }}
+        if: runner.os == 'Windows'
+      - run: cmake --build build --config Release --parallel 4
+      - name: tests of the sound
+        if: runner.os != 'Windows'
+        run: |
+          for t in quad_test fx_test shimmer_glide_test; do c++ -std=c++17 -O2 -Icore tests/$t.cpp -o $t && ./$t | tail -1; test ${PIPESTATUS[0]} = 0; done
+      - name: tests of the plugin
+        if: runner.os == 'Linux'
+        run: xvfb-run -a build/plugin_test_artefacts/Release/plugin_test shots
+      - name: sign for this machine only
+        if: runner.os == 'macOS'
+        run: for f in AU/LISSAJOUS.component VST3/LISSAJOUS.vst3 Standalone/LISSAJOUS.app; do codesign --force --deep -s - "build/LISSAJOUS_artefacts/Release/$f"; lipo -archs "build/LISSAJOUS_artefacts/Release/$f/Contents/MacOS/LISSAJOUS"; done
+      - name: pluginval
+        run: |
+          case "$RUNNER_OS" in macOS) Z=macOS; X=pluginval.app/Contents/MacOS/pluginval;; Windows) Z=Windows; X=pluginval.exe;; *) Z=Linux; X=pluginval;; esac
+          mkdir pv && cd pv && curl -fsSLO "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_$Z.zip" && if [ $Z = Windows ]; then 7z x pluginval_$Z.zip > /dev/null; else unzip -q pluginval_$Z.zip; fi && cd ..
+          P=build/LISSAJOUS_artefacts/Release/VST3/LISSAJOUS.vst3
+          if [ $Z = Linux ]; then xvfb-run -a pv/$X --strictness-level 10 --validate-in-process --validate $P; else pv/$X --strictness-level 10 --validate-in-process --skip-gui-tests --validate $P; fi | tail -30
+      - name: pack
+        run: |
+          D=LISSAJOUS-0.4.1-beta-${{ matrix.name }}; mkdir $D; cp -R build/LISSAJOUS_artefacts/Release/{VST3,Standalone} $D/; [ -d build/LISSAJOUS_artefacts/Release/AU ] && cp -R build/LISSAJOUS_artefacts/Release/AU $D/
+          cp README.md README_ja.md LICENSE plugin/fonts/*OFL.txt $D/; cp $(find build -path '*juce-src/LICENSE.md' | head -1) $D/JUCE-LICENSE.md
+          echo "Source of this build: https://github.com/shipbuilding/lissajous-vst, commit $GITHUB_SHA, with JUCE 9.0.7 (https://github.com/juce-framework/JUCE/tree/9.0.7)" > $D/SOURCE.txt
+          case "$RUNNER_OS" in macOS) ditto -c -k --keepParent $D $D.zip;; Windows) 7z a $D.zip $D > /dev/null;; *) zip -qr $D.zip $D;; esac
+      - uses: actions/upload-artifact@v4
+        with: { name: "LISSAJOUS-${{ matrix.name }}", path: "LISSAJOUS-*.zip" }
